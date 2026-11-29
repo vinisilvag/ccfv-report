@@ -58,8 +58,6 @@
 \ArticleNo{23}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\usepackage{enumitem}
-
 \begin{document}
 
 \maketitle
@@ -84,53 +82,52 @@ The goal of this work is to revisit CCFV and investigate an efficient implementa
 \section{Preliminaries}\label{sec:preliminaries}
 The work relies on the following pillars: first-order logic and equality reasoning, SMT solving with quantifiers, trigger- and conflict-based quantifier instantiation, and congruence closure.
 
-\begin{itemize}[parsep=0.5em]
-  \item \textbf{First-Order Logic and Equality Reasoning.}
-    We work in many-sorted first-order logic with equality~\cite{BarrettSST21,0019162}. A signature $\Sigma = (\mathcal{S}, \mathcal{F}, \mathcal{P})$ consists of sorts $\mathcal{S}$, sorted function symbols $\mathcal{F}$, and sorted predicate symbols $\mathcal{P}$; let $\mathcal{V}$ be a set of sorted variables disjoint from $\Sigma$. Well-sorted $\Sigma$-terms are built inductively from variables $x \in \mathcal{V}$ and applications $f(t_1, \dots, t_n)$ for $n$-ary $f \in \mathcal{F}$. We write $\operatorname{FV}(t)$ for the free variables of $t$ and call $t$ \emph{ground} if $\operatorname{FV}(t) = \emptyset$. An \emph{equality literal} is either an equation $s \simeq t$ or a disequation $s \not\simeq t$ between terms of the same sort. Quantifier-free and quantified formulas are defined as usual, and finite sets of literals are identified with their conjunctions. For a term, formula, or finite set $S$, $\mathbf{T}(S)$ denotes the set of all terms and subterms occurring in $S$, and $\mathbf{T}_g(S) \subseteq \mathbf{T}(S)$ its subset of ground terms.
+\subparagraph*{First-Order Logic and Equality Reasoning.}
+We work in many-sorted first-order logic with equality~\cite{BarrettSST21,0019162}. A signature $\Sigma = (\mathcal{S}, \mathcal{F}, \mathcal{P})$ consists of sorts $\mathcal{S}$, sorted function symbols $\mathcal{F}$, and sorted predicate symbols $\mathcal{P}$; let $\mathcal{V}$ be a set of sorted variables disjoint from $\Sigma$. Well-sorted $\Sigma$-terms are built inductively from variables $x \in \mathcal{V}$ and applications $f(t_1, \dots, t_n)$ for $n$-ary $f \in \mathcal{F}$. We write $\operatorname{FV}(t)$ for the free variables of $t$ and call $t$ \emph{ground} if $\operatorname{FV}(t) = \emptyset$. An \emph{equality literal} is either an equation $s \simeq t$ or a disequation $s \not\simeq t$ between terms of the same sort. Quantifier-free and quantified formulas are defined as usual, and finite sets of literals are identified with their conjunctions. For a term, formula, or finite set $S$, $\mathbf{T}(S)$ denotes the set of all terms and subterms occurring in $S$, and $\mathbf{T}_g(S) \subseteq \mathbf{T}(S)$ its subset of ground terms.
 
-    A \emph{substitution} is a sort-preserving map $\sigma$ from variables to terms with finite domain $\operatorname{dom}(\sigma) = \{x \in \mathcal{V} \mid x\sigma \neq x\}$ and range $\operatorname{ran}(\sigma) = \{x\sigma \mid x \in \operatorname{dom}(\sigma)\}$, written $\{x_1 \mapsto t_1, \dots, x_k \mapsto t_k\}$ and applied in postfix notation ($t\sigma$, $L\sigma$). A substitution is \emph{ground} if $\operatorname{ran}(\sigma)$ contains only ground terms.
+A \emph{substitution} is a sort-preserving map $\sigma$ from variables to terms with finite domain $\operatorname{dom}(\sigma) = \{x \in \mathcal{V} \mid x\sigma \neq x\}$ and range $\operatorname{ran}(\sigma) = \{x\sigma \mid x \in \operatorname{dom}(\sigma)\}$, written $\{x_1 \mapsto t_1, \dots, x_k \mapsto t_k\}$ and applied in postfix notation ($t\sigma$, $L\sigma$). A substitution is \emph{ground} if $\operatorname{ran}(\sigma)$ contains only ground terms. A substitution $\sigma$ is \emph{acyclic} if repeatedly applying $\sigma$ never maps any variable $x$ to a term containing $x$; in this case, repeated application terminates at a unique \emph{fixpoint} substitution $\sigma^\star$.
 
-    A $\Sigma$-interpretation $\mathcal{M}$ assigns a non-empty domain to each sort, a total function to each symbol in $\mathcal{F}$, and interprets $\simeq$ as identity. Satisfaction ($\mathcal{M} \models \varphi$), satisfiability, and semantic entailment ($\Gamma \models \varphi$, with $\Gamma \models \bot$ denoting unsatisfiability) are defined as usual. Equality reasoning takes place in the theory of equality with uninterpreted functions ($\mathcal{T}_{\mathrm{EUF}}$)~\cite{0019162,BarrettSST21}, where $\simeq$ is constrained solely by reflexivity, symmetry, transitivity, and functional congruence:
-    $$
-    \forall x_1, \dots, x_n, y_1, \dots, y_n.\; \Bigl(\bigwedge_{i=1}^{n} x_i \simeq y_i\Bigr) \to f(x_1, \dots, x_n) \simeq f(y_1, \dots, y_n).
-    $$
+A $\Sigma$-interpretation $\mathcal{M}$ assigns a non-empty domain to each sort, a total function to each symbol in $\mathcal{F}$, and interprets $\simeq$ as identity. Satisfaction ($\mathcal{M} \models \varphi$), satisfiability, and semantic entailment ($\Gamma \models \varphi$, with $\Gamma \models \bot$ denoting unsatisfiability) are defined as usual. Equality reasoning takes place in the theory of equality with uninterpreted functions ($\mathcal{T}_{\mathrm{EUF}}$)~\cite{0019162,BarrettSST21}, where $\simeq$ is constrained solely by reflexivity, symmetry, transitivity, and functional congruence:
+$$
+\forall x_1, \dots, x_n, y_1, \dots, y_n.\; \Bigl(\bigwedge_{i=1}^{n} x_i \simeq y_i\Bigr) \to f(x_1, \dots, x_n) \simeq f(y_1, \dots, y_n).
+$$
 
-  \item \textbf{SMT solving with Quantifiers.}
-    Given a background theory $\mathcal{T}$ and a formula $\Phi$, SMT solvers checks whether $\Phi$ is $\mathcal{T}$-satisfiable~\cite{BarrettSST21}. Modern $\mathrm{CDCL}(\mathcal{T})$ solvers~\cite{NieuwenhuisOT06} abstract both theory atoms and quantified subformulas as Boolean variables; each propositional model induces a candidate assignment $E \cup \mathcal{Q}$, where $E$ is a finite set of ground literals and $\mathcal{Q}$ is a finite set of asserted quantified formulas (assumed without loss of generality to be universally quantified, of the form $\forall \bar{x}.\ \varphi$).
+\subparagraph*{SMT Solving with Quantifiers.}
+Given a background theory $\mathcal{T}$ and a formula $\Phi$, SMT solvers check whether $\Phi$ is $\mathcal{T}$-satisfiable~\cite{BarrettSST21}. Modern $\mathrm{CDCL}(\mathcal{T})$ solvers~\cite{NieuwenhuisOT06} abstract both theory atoms and quantified subformulas as Boolean variables; each propositional model induces a candidate assignment $E \cup \mathcal{Q}$, where $E$ is a finite set of ground literals and $\mathcal{Q}$ is a finite set of asserted quantified formulas (assumed without loss of generality to be universally quantified, of the form $\forall \bar{x}.\ \varphi$).
 
-    Because $\mathcal{T}$-satisfiability with quantifiers is undecidable in general, universal quantifiers are handled through \emph{instantiation rounds}~\cite{BarrettSST21}. Whenever the ground component $E$ is $\mathcal{T}$-satisfiable, a quantifier instantiation module derives a finite set $\mathcal{I}$ of valid \emph{instantiation lemmas} of the form
-    $$
-    (\forall \bar{x}.\ \varphi) \to \varphi\sigma,
-    $$
-    where $\forall \bar{x}.\ \varphi \in \mathcal{Q}$ and $\sigma$ is a ground substitution with $\operatorname{dom}(\sigma) = \bar{x}$. Adding $\mathcal{I}$ preserves $\mathcal{T}$-satisfiability while refining the propositional abstraction so that subsequent candidate models must satisfy $E \cup \mathcal{I}$. This loop repeats until either:
-    \begin{enumerate}
-      \item all propositional models are refuted ($\mathcal{T}$-unsatisfiable);
-      \item a model of $E$ is verified to satisfy $\mathcal{Q}$ ($\mathcal{T}$-satisfiable);
-      \item an incomplete strategy derives no further instances (returning \emph{unknown}) or diverges.
-    \end{enumerate}
+Because $\mathcal{T}$-satisfiability with quantifiers is undecidable in general, universal quantifiers are handled through \emph{instantiation rounds}~\cite{BarrettSST21}. Whenever the ground component $E$ is $\mathcal{T}$-satisfiable, a quantifier instantiation module derives a finite set $\mathcal{I}$ of valid \emph{instantiation lemmas} of the form
+$$
+(\forall \bar{x}.\ \varphi) \to \varphi\sigma,
+$$
+where $\forall \bar{x}.\ \varphi \in \mathcal{Q}$ and $\sigma$ is a ground substitution with $\operatorname{dom}(\sigma) = \bar{x}$. Adding $\mathcal{I}$ preserves $\mathcal{T}$-satisfiability while refining the propositional abstraction so that subsequent candidate models must satisfy $E \cup \mathcal{I}$. This loop repeats until either:
+\begin{enumerate}
+  \item all propositional models are refuted ($\mathcal{T}$-unsatisfiable);
+  \item a model of $E$ is verified to satisfy $\mathcal{Q}$ ($\mathcal{T}$-satisfiable);
+  \item an incomplete strategy derives no further instances (returning \emph{unknown}) or diverges.
+\end{enumerate}
 
-  \item \textbf{Trigger-based Quantifier Instantiation.}
-    Trigger-based quantifier instantiation, or \emph{E-matching}~\cite{DetlefsNS05,MouraB07}, is a heuristic mechanism that instantiates $\forall \bar{x}.\ \varphi$ whenever ground terms in $E$ match selected subterms of $\varphi$. A \emph{trigger} for $\forall \bar{x}.\ \varphi$ is a finite, non-empty set $P = \{p_1, \dots, p_k\}$ of non-variable terms occurring in $\varphi$ such that $\bar{x} \subseteq \operatorname{FV}(P)$ (a \emph{single trigger} if $k = 1$, and a \emph{multi-trigger} if $k > 1$). Given a satisfiable ground set $E$ and a trigger $P$, E-matching searches for a ground substitution $\sigma$ with $\operatorname{dom}(\sigma) = \bar{x}$ and ground terms $t_1, \dots, t_k \in \mathbf{T}_g(E)$ such that
-    $$
-    E \models p_i\sigma \simeq t_i \quad \text{for all } 1 \le i \le k.
-    $$
-    Although E-matching is fast and effective in verification workloads, especially with user-annotated or carefully selected triggers, it is incomplete and sensitive to trigger selection: overly restrictive triggers miss required instances, whereas permissive ones can trigger \emph{matching loops} that generate unboundedly many new terms.
-  \item \textbf{Conflict-based Quantifier Instantiation.}
-    To avoid the blind generation of irrelevant instances common in heuristic matching, Reynolds et al.~\cite{ReynoldsTM14} introduced \emph{conflict-based quantifier instantiation}, which prioritizes substitutions that immediately falsify the current ground model $E$. Given a satisfiable ground set $E$ and a universally quantified formula $\forall \bar{x}.\ \varphi$ with quantifier-free body $\varphi$, a substitution $\sigma$ with $\operatorname{dom}(\sigma) = \bar{x}$ yields a \emph{conflicting instance} $\varphi\sigma$ if $E \models \neg\varphi\sigma$ (equivalently, $E \cup \{\varphi\sigma\} \models \bot$).
+\subparagraph*{Trigger-based Quantifier Instantiation.}
+Trigger-based quantifier instantiation, or \emph{E-matching}~\cite{DetlefsNS05,MouraB07}, is a heuristic mechanism that instantiates $\forall \bar{x}.\ \varphi$ whenever ground terms in $E$ match selected subterms of $\varphi$. A \emph{trigger} for $\forall \bar{x}.\ \varphi$ is a finite, non-empty set $P = \{p_1, \dots, p_k\}$ of non-variable terms occurring in $\varphi$ such that $\bar{x} \subseteq \operatorname{FV}(P)$ (a \emph{single trigger} if $k = 1$, and a \emph{multi-trigger} if $k > 1$). Given a satisfiable ground set $E$ and a trigger $P$, E-matching searches for a ground substitution $\sigma$ with $\operatorname{dom}(\sigma) = \bar{x}$ and ground terms $t_1, \dots, t_k \in \mathbf{T}_g(E)$ such that
+$$
+E \models p_i\sigma \simeq t_i \quad \text{for all } 1 \le i \le k.
+$$
+Although E-matching is fast and effective in verification workloads, especially with user-annotated or carefully selected triggers, it is incomplete and sensitive to trigger selection: overly restrictive triggers miss required instances, whereas permissive ones can trigger \emph{matching loops} that generate unboundedly many new terms.
 
-    Adding the lemma $(\forall \bar{x}.\ \varphi) \to \varphi\sigma$ forces an immediate conflict in $\mathrm{CDCL}(\mathcal{T})$ without introducing fresh ground terms, steering the solver to backtrack. When no conflicting instance exists, the approach may similarly derive \emph{propagating instances}~\cite{ReynoldsTM14}: for a clause $\varphi = \ell_1 \lor \dots \lor \ell_m$, if $E \models \neg\ell_j\sigma$ for all $j \neq i$, then $\varphi\sigma$ propagates $\ell_i\sigma$.
+\subparagraph*{Conflict-based Quantifier Instantiation.}
+To avoid the blind generation of irrelevant instances common in heuristic matching, Reynolds et al.~\cite{ReynoldsTM14} introduced \emph{conflict-based quantifier instantiation}, which prioritizes substitutions that immediately falsify the current ground model $E$. Given a satisfiable ground set $E$ and a universally quantified formula $\forall \bar{x}.\ \varphi$ with quantifier-free body $\varphi$, a substitution $\sigma$ with $\operatorname{dom}(\sigma) = \bar{x}$ yields a \emph{conflicting instance} $\varphi\sigma$ if $E \models \neg\varphi\sigma$ (equivalently, $E \cup \{\varphi\sigma\} \models \bot$).
 
-  \item \textbf{Congruence Closure.}
-    Congruence Closure is the standard decision procedure for quantifier-free $\mathcal{T}_{\mathrm{EUF}}$. Following Downey, Sethi, and Tarjan~\cite{DowneyST80}, a finite, subterm-closed set of ground terms $T$ is represented as a directed acyclic graph (DAG) whose vertices correspond to terms in $T$ and whose ordered outgoing edges connect each application $f(t_1, \dots, t_n)$ to its arguments $t_1, \dots, t_n$. Given an equivalence relation $\sim$ on $T$, its \emph{congruence closure} $\sim^\star$ is the smallest equivalence relation containing $\sim$ such that, for any two applications $f(s_1, \dots, s_n), f(t_1, \dots, t_n) \in T$,
-    $$
-    s_i \sim^\star t_i \;\text{ for all } 1 \le i \le n \implies f(s_1, \dots, s_n) \sim^\star f(t_1, \dots, t_n).
-    $$
-    To compute $\sim^\star$, Downey, Sethi, and Tarjan~\cite{DowneyST80} maintain a partition of $T$ into equivalence classes $[t]$, each with a canonical representative $\operatorname{rep}([t]) \in [t]$, using a union-find structure. Each application $f(t_1, \dots, t_n)$ is indexed by its \emph{signature} $f([t_1], \dots, [t_n])$ in a \emph{signature table}. Whenever two classes are merged, the signatures of their affected parent terms are updated; any two terms sharing the same signature are congruent and their classes are merged as well.
-\end{itemize}
+Adding the lemma $(\forall \bar{x}.\ \varphi) \to \varphi\sigma$ forces an immediate conflict in $\mathrm{CDCL}(\mathcal{T})$ without introducing fresh ground terms, steering the solver to backtrack. When no conflicting instance exists, the approach may similarly derive \emph{propagating instances}~\cite{ReynoldsTM14}: for a clause $\varphi = \ell_1 \lor \dots \lor \ell_m$, if $E \models \neg\ell_j\sigma$ for all $j \neq i$, then $\varphi\sigma$ propagates $\ell_i\sigma$.
+
+\subparagraph*{Congruence Closure.}
+Congruence Closure is the standard decision procedure for quantifier-free $\mathcal{T}_{\mathrm{EUF}}$. Following Downey, Sethi, and Tarjan~\cite{DowneyST80}, a finite, subterm-closed set of ground terms $T$ is represented as a directed acyclic graph (DAG) whose vertices correspond to terms in $T$ and whose ordered outgoing edges connect each application $f(t_1, \dots, t_n)$ to its arguments $t_1, \dots, t_n$. Given an equivalence relation $\sim$ on $T$, its \emph{congruence closure} $\sim^\star$ is the smallest equivalence relation containing $\sim$ such that, for any two applications $f(s_1, \dots, s_n), f(t_1, \dots, t_n) \in T$,
+$$
+s_i \sim^\star t_i \;\text{ for all } 1 \le i \le n \implies f(s_1, \dots, s_n) \sim^\star f(t_1, \dots, t_n).
+$$
+To compute $\sim^\star$, Downey, Sethi, and Tarjan~\cite{DowneyST80} maintain a partition of $T$ into equivalence classes $[t]$, each with a canonical representative $\operatorname{rep}([t]) \in [t]$, using a union-find structure. Each application $f(t_1, \dots, t_n)$ is indexed by its \emph{signature} $f([t_1], \dots, [t_n])$ in a \emph{signature table}. Whenever two classes are merged, the signatures of their affected parent terms are updated; any two terms sharing the same signature are congruent and their classes are merged as well.
 
 % DONE
 \section{\emph{E}-ground (dis)unification}\label{sec:eground-problem}
-In the instantiation-based SMT loop described in Section~\ref{sec:preliminaries}, a central challenge is determining which ground instances $\mathcal{I}$ to derive from $\mathcal{Q}$ given the current ground context $E$.~\cite{BarbosaFR17} formulate the search for such instantiations as an \emph{E}-ground (dis)unification problem.
+In the instantiation-based SMT loop described in Section~\ref{sec:preliminaries}, a central challenge is determining which ground instances $\mathcal{I}$ to derive from $\mathcal{Q}$ given the current ground context $E$. Barbosa et al.~\cite{BarbosaFR17} formulate the search for such instantiations as an \emph{E}-ground (dis)unification problem.
 
 \begin{definition}[\emph{E}-ground (dis)unification]
   Given two finite sets of equality literals $E$ and $L$, where $E$ is ground, the \emph{E}-ground (dis)unification problem consists of finding a substitution $\sigma$ such that $E \models L\sigma$.
@@ -143,7 +140,7 @@ In the instantiation-based SMT loop described in Section~\ref{sec:preliminaries}
 Although an $E$-ground (dis)unification problem may have infinitely many solutions, as illustrated by the previous example where $x_5$ can be mapped to any term, its solutions admit a finite representation. In particular, whenever a solution exists, there is an acyclic substitution $\sigma^\prime$ with $\operatorname{ran}(\sigma^\prime) \subseteq \mathbf{T}(E \cup L)$ whose fixpoint $\sigma^{\prime\star}$ is a ground solution. Consequently, the problem belongs to NP. Since it is also NP-hard by reduction from $\operatorname{3-SAT}$, $E$-ground (dis)unification is NP-complete.
 
 \subsection{Recasting Conflict-based Quantifier Instantiation}
-Given a satisfiable ground set $E$ and an universally quantified formula $\forall \bar{x}.\ \varphi$ with quantifier-free body $\varphi$, a substitution $\sigma$ with $\operatorname{dom}(\sigma) = \bar{x}$ yields a conflicting instance whenever $E \models \neg\varphi\sigma$. When $\varphi$ is a clause $\ell_1 \lor \dots \lor \ell_m$ of equality literals, its negation is the finite set of literals $L = \{\neg\ell_1, \dots, \neg\ell_m\}$, so finding a conflicting instance reduces directly to the \emph{E}-ground (dis)unification problem $E \models L\sigma$~\cite{BarbosaFR17}.
+Given a satisfiable ground set $E$ and a universally quantified formula $\forall \bar{x}.\ \varphi$ with quantifier-free body $\varphi$, a substitution $\sigma$ with $\operatorname{dom}(\sigma) = \bar{x}$ yields a conflicting instance whenever $E \models \neg\varphi\sigma$. When $\varphi$ is a clause $\ell_1 \lor \dots \lor \ell_m$ of equality literals, its negation is the finite set of literals $L = \{\neg\ell_1, \dots, \neg\ell_m\}$, so finding a conflicting instance reduces directly to the \emph{E}-ground (dis)unification problem $E \models L\sigma$~\cite{BarbosaFR17}.
 
 \begin{example}
   Given $E = \{f(a) \simeq g(b), h(a) \simeq b, f(a) \simeq f(c)\}$ and $\forall x.\ f(x) \not\simeq g(h(x))$, solving $E \models \{f(x) \simeq g(h(x))\}\sigma$ produces the unique solution $\{x \mapsto a\}$, immediately falsifying the body under $E$.
@@ -163,7 +160,7 @@ where $y_1, \dots, y_k$ are fresh variables constrained to be mapped into $\math
 % TODO
 \section{Congruence Closure with Free Variables}\label{sec:ccfv}
 
-% TODO
+% DONE
 \section{Implementation and Optimizations}\label{sec:implementation-and-optimizations}
 We integrated CCFV natively into cvc5 as a quantifier instantiation module covering both conflict-based and trigger-based instantiation. The chosen design exploits cvc5's internal infrastructure and APIs: its equality engine, term-database relevance filtering, trigger selection policies, etc; so that CCFV can seamlessly replace cvc5's default conflict-based and E-matching engines while preserving the surrounding solving pipeline.
 
@@ -214,15 +211,41 @@ We introduce three additional indexing optimizations tailored to cvc5:
 \subsection{Smart Literal Selection}\label{subsec:literal-selection}
 The order in which literals in $C$ are processed strongly impacts the size of the search tree. Rather than relying only on syntactic criteria such as variable count, our literal selection heuristic classifies every remaining literal into three priority levels using cheap groundness checks and the exact candidate list sizes available in constant time from the indices:
 
-\begin{enumerate}
+\begin{itemize}
   \item \textbf{Level 0 (deterministic and immediate-failure literals).} Syntactic equalities/disequalities, ground literals decidable directly by the equality engine, acyclic variable assignments, and \emph{any branching literal whose candidate list in the indices is empty}. Selecting a level~0 literal triggers an immediate return from the selector, either simplifying the state without branching or pruning dead branches before any split occurs.
 
   \item \textbf{Level 1 (branching equalities).} Positive non-ground literals that require branching, ranked by their exact estimated branching factor (e.g., the number of matching signatures in $[t]$ for $f(\bar{u}) \simeq t$, or the number of candidate classes for $f$ in $f(\bar{u}) \simeq g(\bar{s})$).
 
   \item \textbf{Level 2 (branching disequalities).} Negative non-ground literals, deferred until all equalities have been processed since disequalities typically induce larger branching factors, and similarly ranked by the size of their candidate sets (e.g., cached disequal classes, operator representatives, or sort-grouped representatives for $x \not\simeq y$).
-\end{enumerate}
+\end{itemize}
 
 \section{Evaluation}\label{sec:evaluation}
+We evaluate our CCFV implementation in cvc5 against cvc5's built-in conflict-based and trigger-based quantifier instantiation engines. Our evaluation is designed to answer two research questions:
+\begin{description}
+  \item[RQ1 (Effectiveness).] How does CCFV compare to cvc5's native conflict-based and E-matching engines in terms of solved unsatisfiable instances, both in isolation and combined?
+
+  \item[RQ2 (Efficiency).] What is the impact on total solving time and instantiation overhead, and how is CCFV's execution time distributed between index construction and search?
+\end{description}
+
+\subsection{Experimental Setup}\label{subsec:experimental-setup}
+\subparagraph*{Benchmarks.}
+Following Barbosa et al.~\cite{BarbosaFR17}, we evaluate on quantified benchmarks from the \texttt{UF}, \texttt{UFIDL}, \texttt{UFLIA}, and \texttt{UFLRA} logics of SMT-LIB~\cite{BarrettFT16}, most of which originate from program verification and ITPs. In total, our benchmark suite consists of 11{,}194 problems. We restrict the evaluation to these four logics because they are dominated by uninterpreted functions, where equality-based quantifier instantiation is most relevant (unlike theories that rely on theory-specific instantiation techniques). Furthermore, we consider only unsatisfiable benchmarks since both trigger-based and conflict-based instantiation target refutation.
+
+\subparagraph*{Configurations.}
+To ensure a controlled, apples-to-apples comparison isolating EUF-based trigger and conflict instantiation, all configurations disable counterexample-guided instantiation for arithmetic (\texttt{--no-cegqi}), and all baseline configurations restrict cvc5's native conflict-based module to conflicting instances only (\texttt{--cbqi-mode=conflict}, disabling equality propagation). All CCFV configurations use the default CNF literal threshold of 1{,}000 literals. We compare three pairs of configurations:
+
+\begin{itemize}
+  \item \textbf{CBQI only:} \textsf{base-cbqi} (cvc5's native conflict-based engine with E-matching disabled) versus \textsf{ccfv-cbqi} (CCFV conflict-based instantiation only);
+
+  \item \textbf{TBQI only:} \textsf{base-tbqi} (cvc5's native E-matching engine with conflict-based instantiation disabled) versus \textsf{ccfv-tbqi} (CCFV trigger-based instantiation only);
+
+  \item \textbf{CBQI + TBQI:} \textsf{base-both} (cvc5's native conflict-based and E-matching engines combined) versus \textsf{ccfv-both} (CCFV with both techniques enabled).
+\end{itemize}
+
+\subparagraph*{Execution Environment.}
+All experiments were conducted on a machine equipped with an Intel Xeon E5-2680 v4 processor (2.40~GHz base clock, 14~cores / 28~threads) and 16~GB of RAM running Ubuntu 24.04.3 LTS. Each benchmark was given a time limit of 30~seconds, matching~\cite{BarbosaFR17} and reflecting interactive verification and theorem-proving workloads where fast responses are required. No soundness discrepancies (conflicting \texttt{sat}/\texttt{unsat} answers) were observed across any configuration.
+
+\subsection{Results and Discussion}\label{subsec:results}
 
 % DONE
 \section{Related Work}\label{sec:related-work}
